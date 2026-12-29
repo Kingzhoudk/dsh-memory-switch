@@ -19,7 +19,7 @@
 | 团队邮箱投递（`source.kind = team-message`，别的会话写进本会话的持久历史） | 默认过滤（`blockTeamMailbox: false` 可放行） |
 | IM 群归档工具 `dsh_im_group_history` / `dsh_im_group_file`（同一群聊里更早的 DSH 会话） | 关闭时守卫拒绝 + 从工具列表隐藏（`blockImHistory: false` 可放行） |
 | 外部 agent 桥 `codebuddy_ask`（另起一个本机 agent，它自己就能读会话目录） | 关闭时守卫拒绝 + 隐藏（`blockExternalAgents: false` 可放行） |
-| 跨会话全文检索结果里**关于本会话**的条目 | 用同一份持久状态过滤 `sessionQuery.searchSessions` 的结果页，别的会话 `session_search` 搜不到已关闭的会话 |
+| 跨会话全文检索结果里**关于本会话**的条目 | 用同一份持久状态过滤 `sessionSearch` 的 stream/search 结果（以及旧版 `sessionQuery.searchSessions` 结果页），别的会话 `session_search` 搜不到已关闭的会话 |
 | 子代理结果回注父会话（`source.kind = subagent-settled`） | 默认**保留**（同一血统）；`blockSubagentSettled: true` 时过滤 |
 | 由本会话派生的子代理会话 | 继承「关」状态；父会话不在本进程时，会去读父会话的持久投影，重启后仍然继承 |
 | 模型行为 | 注入一段 `memory-switch:policy` 提示，说明本会话记忆已关闭、不要试图绕过 |
@@ -102,7 +102,7 @@ dsh plugin add git+https://github.com/Kingzhoudk/dsh-memory-switch.git
 
 ## 已知边界
 
-- **方向性**：关闭的会话「读不到别人」是强制的；「别人搜不到本会话」现在由 `hideFromSearch` 过滤 `searchSessions` 结果页来覆盖。仍有两个缺口：直接拿着会话 id 的 `session_event_search` / `session_event_read` / `session_trace` 仍能打开它；ThoughtDAG 自己读 `~/.dsh/sessions`，插件没有过滤接缝。这两处需要改 `tool-session-query` / `dsh-thoughtdag`。
+- **方向性**：关闭的会话「读不到别人」是强制的；「别人搜不到本会话」现在由 `hideFromSearch` 过滤 `sessionSearch`（以及旧版 `searchSessions`）结果来覆盖。仍有两个缺口：直接拿着会话 id 的 `session_event_search` / `session_event_read` / `session_trace` 仍能打开它；ThoughtDAG 自己读 `~/.dsh/sessions`，插件没有过滤接缝。这两处需要改 `tool-session-query` / `dsh-thoughtdag`。
 - **检索过滤的代价**：每个结果都要对一次持久投影（缓存 10 秒），一页结果最多多出「未见过会话数」次 prepared session 读取；在别处被重新打开的会话最多被隐藏这么久。
 - **实现依赖**：OpenViking 侧通过包裹其 `openvikingMemory` 服务的方法实现，依赖该插件的方法名（`initialize/profileMessage/recallMessage/capture/maybeCommit/flush/dispose`）。升级该插件后若方法改名，记忆开关对这些通道的拦截会失效（工具守卫不受影响）。本包对这些方法缺失是容忍的（缺哪个就不包哪个）。
 - **已发生的注入不可撤回**：关闭发生在某个 step 之后时，之前已经进入本会话历史的召回内容不会从日志里删除；开关只保证此后不再读取/写入。
@@ -113,7 +113,7 @@ dsh plugin add git+https://github.com/Kingzhoudk/dsh-memory-switch.git
 npm test          # 单测 + 浏览器半，再跑一次真实宿主集成脚本
 ```
 
-`npm test` 先跑 `node --test tests/host.test.mjs tests/client.test.mjs`，再跑 `node scripts/test.mjs`。集成脚本把插件挂到真实 Harness 宿主（llm、session、投影、系统提示词、工具、命令、agent loop）并配一个桩 `sessionQuery`，覆盖 fake ctx 做不到的部分：可选 `sessionQuery` 注入、检索可见性过滤（含卸载还原）、`/memory toggle` 走真实投影往返。需要 `DSH_CHECKOUT`，没有则跳过。
+`npm test` 先跑 `node --test tests/host.test.mjs tests/client.test.mjs`，再跑 `node scripts/test.mjs`。集成脚本把插件挂到真实 Harness 宿主（llm、session、投影、系统提示词、工具、命令、agent loop）并配桩 `sessionQuery` / `sessionSearch`，覆盖 fake ctx 做不到的部分：可选 `sessionSearch` / `sessionQuery` 注入、检索可见性过滤（含卸载还原）、`/memory toggle` 走真实投影往返。需要 `DSH_CHECKOUT`，没有则跳过。
 
 浏览器半的测试从 DSH 源码 checkout 里解析 React：设置
 `DSH_CHECKOUT=/path/to/deepseek-harness` 才会运行，否则这两条用例会被跳过。

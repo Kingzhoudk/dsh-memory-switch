@@ -1,13 +1,13 @@
 {
   "name": "dsh-memory-switch",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "description": "记忆开关: a per-conversation switch that cuts every cross-conversation memory channel for that conversation (history search, cross-conversation references, team mailbox, IM archives, long-term memory read/write) and hides it from cross-session search; works from the composer or from the /memory command in any environment",
   "type": "module",
   "license": "MIT",
   "main": "lib/index.js",
   "engines": {
-    "dsh": ">=0.2.2-rc.1 <0.3.0"
+    "dsh": "^0.4.0-rc.1"
   },
   "scripts": {
     "test": "node --test tests/host.test.mjs tests/client.test.mjs && node scripts/test.mjs"

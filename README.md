@@ -28,7 +28,7 @@ information with other conversations through any of the channels listed below.
 | Agent Teams mailbox deliveries (`source.kind = team-message`, durable history written by another conversation) | filtered by default; `blockTeamMailbox: false` keeps them |
 | IM archives — `dsh_im_group_history`, `dsh_im_group_file` (the same group's earlier DSH conversations) | guard + hidden while off; `blockImHistory: false` keeps them |
 | External-agent bridges — `codebuddy_ask` (a second local agent with its own session access) | guard + hidden while off; `blockExternalAgents: false` keeps them |
-| Cross-session full-text search results **about this conversation** | `sessionQuery.searchSessions` pages are filtered by the same durable state, so an OFF conversation is not found by other conversations' `session_search` |
+| Cross-session full-text search results **about this conversation** | `sessionSearch` stream/search results (and legacy `sessionQuery.searchSessions` pages) are filtered by the same durable state, so an OFF conversation is not found by other conversations' `session_search` |
 | Subagent results re-injected into the parent (`source.kind = subagent-settled`) | **kept** by default (same lineage); `blockSubagentSettled: true` filters them |
 | Subagent conversations spawned by this one | inherit OFF, including after a restart (the parent's durable projection is consulted when the parent is not live) |
 | Model behaviour | a `memory-switch:policy` prompt section explains that memory is off and not to work around it |

@@ -64,6 +64,7 @@ function makeCtx(options = {}) {
       if (name === 'openvikingMemory') return openviking
       if (name === 'sessions') return options.sessions
       if (name === 'sessionQuery') return options.sessionQuery
+      if (name === 'sessionSearch') return options.sessionSearch
       return undefined
     },
     sessionProjections: {
@@ -80,7 +81,7 @@ function makeCtx(options = {}) {
       section() { return () => {} },
     },
     tools: {
-      schemas: () => tools.map(name => ({ name })),
+      getAll: () => tools.map(name => ({ name })),
       restrict: (filter) => {
         restrictions.push(filter)
         return () => {}
@@ -100,6 +101,9 @@ function makeCtx(options = {}) {
       }
       if (names.includes('sessionQuery') && options.sessionQuery !== undefined) {
         callback({ sessionQuery: options.sessionQuery })
+      }
+      if (names.includes('sessionSearch') && options.sessionSearch !== undefined) {
+        callback({ sessionSearch: options.sessionSearch })
       }
     },
   }
@@ -627,6 +631,67 @@ test('a memory-off conversation is hidden from cross-session search', async () =
   await apply(kept.ctx, { hideFromSearch: false })
   const unfiltered = await kept.ctx.get('sessionQuery').searchSessions({}, {})
   assert.equal(unfiltered.items.length, 3, 'hideFromSearch: false leaves search untouched')
+})
+
+test('a memory-off conversation is hidden from the 0.4 sessionSearch provider', async () => {
+  const liveOff = makeSession('live-off')
+  liveOff.append('command/run', { name: 'memory', args: 'off', commandId: 'c1' })
+  liveOff.append('command/done', { commandId: 'c1', kind: 'success' })
+  const liveOn = makeSession('live-on')
+
+  /** A fresh fake sessionSearch, using the 0.4 hit shape (`sessionId`). */
+  function makeSearch() {
+    const calls = []
+    return {
+      calls,
+      async *stream(query) {
+        calls.push(query)
+        yield {
+          type: 'matches',
+          items: [{ sessionId: 'live-off' }, { sessionId: 'persisted-off' }, { sessionId: 'live-on' }],
+        }
+        yield { type: 'done', hasMore: false, complete: true }
+      },
+      async search(query) {
+        const items = []
+        for await (const frame of this.stream(query)) {
+          if (frame.type === 'matches') items.push(...frame.items)
+          else return { items, hasMore: frame.hasMore, complete: frame.complete }
+        }
+        throw new Error('missing done frame')
+      },
+    }
+  }
+
+  const sessions = { get: id => (id === 'live-off' ? liveOff : id === 'live-on' ? liveOn : undefined) }
+  const observed = []
+  const makeQuery = () => ({
+    async observeSession(id) {
+      observed.push(id)
+      return {
+        projections: { values: { memorySwitch: { enabled: id !== 'persisted-off' } } },
+        [Symbol.dispose]() {},
+      }
+    },
+  })
+  const sessionSearch = makeSearch()
+  const harness = makeCtx({ tools: [], sessions, sessionQuery: makeQuery(), sessionSearch })
+  await apply(harness.ctx, {})
+
+  const result = await sessionSearch.search({ query: 'needle' })
+  assert.deepEqual(result.items.map(hit => hit.sessionId), ['live-on'],
+    'off conversations are filtered from sessionSearch.search results')
+  const frames = []
+  for await (const frame of sessionSearch.stream({ query: 'needle' })) frames.push(frame)
+  assert.deepEqual(frames[0].items.map(hit => hit.sessionId), ['live-on'],
+    'off conversations are filtered from sessionSearch.stream frames')
+  assert.ok(observed.includes('persisted-off'), 'a non-live conversation is read from its durable projection')
+
+  const keptSearch = makeSearch()
+  const kept = makeCtx({ tools: [], sessions, sessionQuery: makeQuery(), sessionSearch: keptSearch })
+  await apply(kept.ctx, { hideFromSearch: false })
+  const unfiltered = await keptSearch.search({ query: 'needle' })
+  assert.equal(unfiltered.items.length, 3, 'hideFromSearch: false leaves sessionSearch untouched')
 })
 
 test('defaultEnabled preselects the switch for a profile without a composer', () => {

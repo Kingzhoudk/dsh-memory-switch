@@ -81,7 +81,7 @@ test('the bundle registers one composer switch on conversation.input.left', { sk
   const { ctx, slots, dictionaries } = pluginCtx()
 
   assert.equal(typeof plugin.apply, 'function')
-  for (const name of plugin.inject) assert.equal(typeof ctx[name.split('.')[0]], 'object')
+  for (const name of plugin.inject) assert.equal(typeof ctx[name.split(/[.:]/u)[0]], 'object')
   plugin.apply(ctx)
 
   assert.equal(slots.length, 1)
